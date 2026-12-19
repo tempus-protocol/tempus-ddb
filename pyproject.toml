@@ -39,7 +39,7 @@ dev = [
     "pytest",
     "pytest-asyncio",
     "maturin",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "bandit",
     "pip-audit",
     # The local log and timestamp authority that anchor tests and fixtures run against.
