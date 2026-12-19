@@ -36,7 +36,7 @@ jsonlogic-fast = "0.1.7"
 # browser verifier, which is the wasm32 build of the same crate.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 clap = { version = "4.4", features = ["derive"] }
-rand = "0.8"
+rand = "0.10"
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
 r2d2 = "0.8"
 r2d2_sqlite = { version = "0.38", features = ["bundled"] }
