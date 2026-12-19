@@ -114,7 +114,7 @@ Sustituye los nombres por los de la release. La procedencia SLSA es el
 predicado por defecto:
 
 ```bash
-gh attestation verify tempus_ddb-X.Y.Z-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+gh attestation verify tempus_ddb-X.Y.Z-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
   --repo tempus-protocol/tempus-ddb \
   --signer-workflow tempus-protocol/tempus-ddb/.github/workflows/release.yml
 ```
@@ -140,15 +140,15 @@ CycloneDX (Rust y Python) usan el mismo tipo, `https://cyclonedx.org/bom`;
 `--format json` muestra los dos predicados.
 
 ```bash
-gh attestation verify tempus_ddb-X.Y.Z-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+gh attestation verify tempus_ddb-X.Y.Z-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
   --repo tempus-protocol/tempus-ddb \
   --predicate-type https://slsa.dev/provenance/v1
 
-gh attestation verify tempus_ddb-X.Y.Z-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+gh attestation verify tempus_ddb-X.Y.Z-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
   --repo tempus-protocol/tempus-ddb \
   --predicate-type https://spdx.dev/Document/v2.3
 
-gh attestation verify tempus_ddb-X.Y.Z-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
+gh attestation verify tempus_ddb-X.Y.Z-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl \
   --repo tempus-protocol/tempus-ddb \
   --predicate-type https://cyclonedx.org/bom \
   --format json

@@ -16,7 +16,7 @@ By participating, you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
-Python 3.10 or newer and a stable Rust toolchain are required.
+Python 3.11 or newer and a stable Rust toolchain are required.
 
 ```bash
 git clone https://github.com/tempus-protocol/tempus-ddb.git

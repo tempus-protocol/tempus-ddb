@@ -574,8 +574,7 @@ impl MediatedExecutor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
-    use rand::rngs::OsRng;
+    use ed25519_dalek::Signer;
     use std::fs;
     use std::sync::{Arc, Barrier};
     use std::thread;
@@ -629,7 +628,7 @@ mod tests {
     #[test]
     fn executor_rejects_a_gate_signed_permit_without_policy_bundle() {
         let temp = tempdir().unwrap();
-        let executor_key = SigningKey::generate(&mut OsRng);
+        let executor_key = crate::random_signing_key();
         let executor_keyfile = temp.path().join("executor.keys.json");
         fs::write(
             &executor_keyfile,
@@ -641,7 +640,7 @@ mod tests {
         )
         .unwrap();
 
-        let gate_key = SigningKey::generate(&mut OsRng);
+        let gate_key = crate::random_signing_key();
         let gate_id = hex::encode(gate_key.verifying_key().to_bytes());
         let intent = json!({
             "schema_version": "tempus.action-intent.v1",
@@ -705,7 +704,7 @@ mod tests {
     #[test]
     fn executor_checks_gate_db_revocations_and_replays() {
         let temp = tempdir().unwrap();
-        let executor_key = SigningKey::generate(&mut OsRng);
+        let executor_key = crate::random_signing_key();
         let executor_keyfile = temp.path().join("executor.keys.json");
         fs::write(
             &executor_keyfile,
@@ -717,7 +716,7 @@ mod tests {
         )
         .unwrap();
 
-        let gate_key = SigningKey::generate(&mut OsRng);
+        let gate_key = crate::random_signing_key();
         let gate_id = hex::encode(gate_key.verifying_key().to_bytes());
         let gate_db_path = temp.path().join("gate.db");
 
@@ -896,7 +895,7 @@ mod tests {
     #[test]
     fn a_permit_with_a_repeated_object_key_is_rejected() {
         let temp = tempdir().unwrap();
-        let key = SigningKey::generate(&mut OsRng);
+        let key = crate::random_signing_key();
         let keyfile = temp.path().join("executor.keys.json");
         fs::write(
             &keyfile,

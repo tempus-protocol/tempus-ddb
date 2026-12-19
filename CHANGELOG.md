@@ -23,8 +23,22 @@ operator or Tempus. Policies gain rules, and amounts gain real decimals.
   `"1.234"` with `{"KWD": 3}` is 1234. The gate, the verifiers and the contrib payment executor
   share the reading. This closes the warning that minor units assumed two decimals.
 
+### Security
+
+- Dependencies refreshed to clear the RustSec advisories and yanked crates: `serde_json`
+  1.0.157, `ed25519-dalek` 3.0 / `curve25519-dalek` 5.1, `rusqlite` 0.43 /
+  `r2d2_sqlite` 0.38 / `libsqlite3-sys` 0.40, `sha2` 0.11.3, `crypto-bigint` 0.7.12,
+  `clap` 4.6.10 and `js-sys` 0.3.107. The site dev dependency `vite` moves to 8.4.4,
+  closing the critical advisory.
+- `uv.lock` moves `filelock` to 4.7.0 and `ruff` to 0.17.6, so `pip-audit` passes with
+  no ignored advisories.
+
 ### Changed
 
+- Python 3.10 support is dropped (`requires-python >= 3.11`): Python 3.10 is end of
+  life and the fixed `filelock` releases require 3.11. The Rust MSRV rises to 1.89 for
+  `rusqlite` 0.43. CI drops 3.10 and adds a weekly scheduled run so advisory drift
+  against the locked dependencies surfaces before the next pull request.
 - `install-policy` refuses `allowed_currencies` naming a non-2-decimal ISO 4217 currency with no
   exponent. `{"JPY": 2}` keeps the old reading on purpose, and stored policies are read as they
   always were.

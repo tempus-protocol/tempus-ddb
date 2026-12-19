@@ -15,7 +15,7 @@ version = "0.7.0"
 description = "Reference HTTP, Slack and payment executors for Tempus permits (repository contrib, not published)."
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     {name = "Tempus DDB Contributors"}
 ]
