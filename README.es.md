@@ -35,7 +35,7 @@ tempus verify-bundle --bundle evidence.json --gate-public-key <64 hex>
 ## Instalación en tres comandos
 
 ```bash
-python -m pip install tempus-ddb        # wheels precompilados para Python 3.10+, sin Rust
+python -m pip install tempus-ddb        # wheels precompilados para Python 3.11+, sin Rust
 tempus init --allow-all-dev             # clave del gate y base local; allow-all es un atajo de desarrollo
 tempus status                           # claves, base, identidades, política, URL del verificador
 ```

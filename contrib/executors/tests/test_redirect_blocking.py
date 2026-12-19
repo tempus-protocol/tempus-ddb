@@ -20,10 +20,9 @@ from tempus_executors.http import HttpActionAdapter
 from tempus_executors.slack import SlackActionAdapter, UrllibSlackTransport
 
 REDIRECT_CODES = [301, 302, 303, 307, 308]
-# Python 3.10's urllib does not treat 308 as a redirect, so the executors
-# report that status as an HTTP error. 3.11+ raises RedirectRefused. Both
-# must fail closed: the second host is never contacted and the action does
-# not succeed. Tests assert that outcome, not one error sentence.
+# Python 3.11+ raises RedirectRefused for every 3xx. The executors must fail
+# closed: the second host is never contacted and the action does not succeed.
+# Tests assert that outcome, not one error sentence.
 
 
 class _Server:

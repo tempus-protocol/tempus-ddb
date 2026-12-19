@@ -7,9 +7,8 @@ package manifest, exits non-zero so the publish jobs stop.
 
 import argparse
 import sys
-from pathlib import Path
-
 import tomllib
+from pathlib import Path
 
 
 def main():

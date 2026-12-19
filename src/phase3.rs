@@ -1717,7 +1717,6 @@ fn base64_value(byte: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rand::rngs::OsRng;
 
     #[test]
     fn money_has_one_reading_for_policy_and_executors() {
@@ -2115,7 +2114,7 @@ mod tests {
 
     #[test]
     fn local_signer_and_resolver_contract_is_exact_byte_ed25519() {
-        let key = SigningKey::generate(&mut OsRng);
+        let key = crate::random_signing_key();
         let signer = ConfiguredSigner::Local {
             identity: SignerIdentity {
                 signer_uri: "test://local".to_string(),
@@ -2140,7 +2139,7 @@ mod tests {
 
     #[test]
     fn test_remote_signer_passes_the_same_conformance_suite() {
-        let key = SigningKey::generate(&mut OsRng);
+        let key = crate::random_signing_key();
         let signer = TestRemoteSigner {
             identity: SignerIdentity {
                 signer_uri: "test-remote://provider/key".to_string(),

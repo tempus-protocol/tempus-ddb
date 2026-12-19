@@ -612,9 +612,16 @@ pub fn verify_checkpoint(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn random_signing_key() -> ed25519_dalek::SigningKey {
+    use rand::RngCore;
+
+    let mut secret = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut secret);
+    ed25519_dalek::SigningKey::from_bytes(&secret)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn generate_keypair(output: &str) -> Result<String, String> {
-    use ed25519_dalek::SigningKey;
-    use rand::rngs::OsRng;
     use std::fs::File;
     use std::io::Write;
 
@@ -624,8 +631,7 @@ pub fn generate_keypair(output: &str) -> Result<String, String> {
         private_key: String,
     }
 
-    let mut csprng = OsRng;
-    let signing_key = SigningKey::generate(&mut csprng);
+    let signing_key = random_signing_key();
     let verifying_key = signing_key.verifying_key();
 
     let config = KeyPairConfig {

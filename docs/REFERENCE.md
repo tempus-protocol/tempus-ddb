@@ -110,7 +110,7 @@ cannot read the executor's environment or key material.
 
 ## Install
 
-Python 3.10 or newer is required.
+Python 3.11 or newer is required.
 
 ### 1. From PyPI (Standard & Verified)
 Tempus DDB is published to PyPI using **Trusted Publishing (OIDC)** and **Sigstore provenance attestations** on every artifact:
@@ -127,7 +127,7 @@ pip install ./tempus_ddb-0.6.0-<platform>.whl
 ### 3. From Source (Development)
 
 Building from source compiles the Rust extension, so you need a **Rust toolchain**
-(minimum supported version `rust-version = "1.88"`, see `Cargo.toml`; the repository
+(minimum supported version `rust-version = "1.89"`, see `Cargo.toml`; the repository
 pins `1.99.1` in `rust-toolchain.toml`, which `rustup` installs for you on first build)
 plus a C linker (`build-essential` / Xcode command line tools / MSVC build tools).
 The PyPI and release wheels above need no Rust.
