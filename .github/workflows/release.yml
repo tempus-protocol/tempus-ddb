@@ -125,7 +125,9 @@ jobs:
           rm -rf python/tempus_ddb
           python -c "import tempus_ddb; print('tempus_ddb version:', tempus_ddb.__version__, tempus_ddb.__file__)"
           pip install pytest pytest-asyncio
-          pytest tests/ -p no:cacheprovider
+          # Use `python -m pytest` so the repository root is on sys.path and
+          # tests/test_cli_guard.py can import tests.test_cli.
+          python -m pytest tests/ -p no:cacheprovider
 
   cargo-test:
     name: Run Cargo Tests
