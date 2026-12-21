@@ -1,9 +1,11 @@
 # Compatibility and deprecation policy
 
-Tempus DDB `0.8.x` is a design-partner beta. The project keeps wire contracts stricter
-than its convenience APIs because authorization receipts may outlive a deployment. The
-contracts themselves are specified in [SPEC.md](SPEC.md). The 0.6 "Evidence" and 0.7
-"Guard" milestones were rolled into 0.8.0; the previous public release is 0.5.4.
+Tempus DDB `0.8.0` is the current published design-partner beta (released 2026-12-21). The
+project keeps wire contracts stricter than its convenience APIs because authorization
+receipts may outlive a deployment. The contracts themselves are specified in
+[SPEC.md](SPEC.md). The 0.6 "Evidence" and 0.7 "Guard" milestones were rolled into
+`0.8.0`; `0.6.0` and `0.7.0` were not published separately. The previous public release
+is `0.5.4`.
 
 ## Wire schemas
 
@@ -24,8 +26,8 @@ contracts themselves are specified in [SPEC.md](SPEC.md). The 0.6 "Evidence" and
   in `CHANGELOG.md` with its replacement. The pre-protocol decision ledger (`record`,
   `verify`, `export`, `list`, `count`, `TEMPUS_LEGACY_TOOLS`) and the key-file MCP tools
   (`TEMPUS_LOCAL_KEYFILE_TOOLS`) were documented as non-evidence and development-only
-  through the 0.5 line and are removed in 0.6.0; the signed flow (`request-action`,
-  `commit-outcome`, `export-bundle`, `verify-bundle`) is the replacement.
+  through the 0.5 line and are removed in `0.8.0` (the 0.6 milestone); the signed flow
+  (`request-action`, `commit-outcome`, `export-bundle`, `verify-bundle`) is the replacement.
 - The HTTP, Slack and payment executors (`tempus-http-executor`, `tempus-slack-executor`,
   `tempus-payment-executor` and the `HttpExecutorAdapter`, `SlackExecutorAdapter`,
   `PaymentExecutorAdapter` classes) leave the `tempus-ddb` wheel in 0.8.0 and live in the
@@ -34,9 +36,10 @@ contracts themselves are specified in [SPEC.md](SPEC.md). The 0.6 "Evidence" and
   0.9.0. The GitHub executor stays as the `ActionAdapter` conformance reference; the GitHub
   product executor is `tempus-github-app` (Tempus Guard for GitHub). Writing your own
   adapter against `ExecutorRuntime` and the conformance harness is the replacement.
-- `verify_url` (0.6.0) is additive: it sits inside the signed receipt bodies, which
-  verifiers hash whole, and as an unsigned top-level bundle field that 0.6 verifiers
-  check against the bundle digest. 0.5.x receipts and bundles verify unchanged.
+- `verify_url` (0.6 milestone, first published in `0.8.0`) is additive: it sits inside the
+  signed receipt bodies, which verifiers hash whole, and as an unsigned top-level bundle
+  field that `0.8.0` verifiers check against the bundle digest. 0.5.x receipts and bundles
+  verify unchanged.
 - Security-sensitive behavior may become stricter in a patch release. Such changes are
   called out explicitly and never turn a blocked action into an allowed action.
 - Pattern matching now respects component boundaries (`.` and `/`). A `*` that is not
@@ -46,15 +49,16 @@ contracts themselves are specified in [SPEC.md](SPEC.md). The 0.6 "Evidence" and
   upgrading. That applies to every policy pattern list and to the payment beneficiary
   allowlist. The HTTP domain allowlist is an exact host, `*`,
   or `*.domain` (an exact host does not include its subdomains). See `CHANGELOG.md`
-  and the README section "Common cases that now break, and how to fix them".
+  and [Common cases that now break, and how to fix
+  them](docs/REFERENCE.md#common-cases-that-now-break-and-how-to-fix-them).
 - A transport failure where the effect may already have happened (timeout, reset,
   disconnect, TLS, EOF, or HTTP 5xx) is recorded as `UNKNOWN` and is not retried.
   Classification is by exception type. A validation error stays `FAILED`. The same
-  README section has the migration notes.
+  migration guide has the notes.
 
-## Anchors, rules and decimals (0.8)
+## Anchors, rules and decimals (0.8.0)
 
-| Change | Older readers (0.6, 0.7) |
+| Change | Older verifiers (pre-0.8; 0.5.4 also rejects `bundle.verify_url`) |
 |---|---|
 | `tempus.anchor.v1` | Not read. Bundles are unchanged, so an anchor travels beside them. |
 | `checks.anchor`, `anchor`, new `trust.not_checked` entries | Additive. |

@@ -15,20 +15,20 @@ sequenceDiagram
     participant Exec as Isolated Payment Executor
     participant Stripe as External Payment Rail (Stripe / Bank API)
 
-    CFO->>Gate: Install signed policy bundle (vendor whitelist, max $10k/tx, USD only)
-    Decisor->>Gate: Submit signed payment intent (vendor_id, amount_cents, currency, idempotency_key)
-    Gate->>Gate: Validate agent signature, minor-unit integer bounds, and policy ceilings
+    CFO->>Gate: Install signed policy bundle (vendor allowlist, max minor units, currency exponents)
+    Decisor->>Gate: Submit locally signed payment intent (money amount string, asset, beneficiary, idempotency_key)
+    Gate->>Gate: Validate agent signature, policy constraints, currency exponents, ceilings and rules
     alt Exceeds Policy (e.g. amount > ceiling or unlisted vendor)
         Gate-->>Decisor: Gate-signed denial trace (BLOCKED) with reason code
     else Within Policy
-        Gate-->>Decisor: Single-use payment permit (ALLOWED, expires in 60s)
+        Gate-->>Decisor: Single-use payment permit (ALLOWED, expires in 60s) with verify_url
     end
     Decisor->>Exec: Present payment permit
     Exec->>Exec: Verify Gate signature, unconsumed state, and expiration
-    Exec->>Stripe: Execute charge / transfer with isolated STRIPE_API_KEY
+    Exec->>Stripe: Execute charge / transfer with isolated provider credential (via PaymentTransport)
     Stripe-->>Exec: Payment confirmation (charge_id: ch_3M...)
-    Exec->>Gate: Commit signed execution outcome (status: SUCCEEDED, external_ref: ch_3M...)
-    Gate->>Gate: Invalidate permit permanently & append dual-signed receipt
+    Exec->>Gate: Commit executor-signed outcome (status: SUCCEEDED, external_ref: ch_3M...)
+    Gate->>Gate: Invalidate permit permanently & append gate-signed receipt
     Gate-->>Decisor: Verifiable financial receipt
     Note over CFO,Stripe: Internal and external auditors can verify payment provenance offline
 ```
@@ -41,10 +41,10 @@ sequenceDiagram
 |---|---|---|
 | **Requester (Decisor)** | **CrewAI Decisor / LangGraph Node** | Signs the payment request; cannot deny requesting the transfer. |
 | **Authorizer** | **Tempus Financial Gate** | Prevents an agent from approving its own disbursement. |
-| **Policy Engine** | **Signed Money Policy Bundle** | Enforces hard minor-unit spending limits, vendor whitelists, and daily rate ceilings. |
+| **Policy Engine** | **Signed Money Policy Bundle** | Enforces per-intent amount ceilings, currency allowlists and exponents, action/resource/executor patterns and optional typed rules. |
 | **Payment Permit** | **Single-Use Cryptographic Permit** | Protects against duplicate charges, double-spending, and network replay attacks. |
-| **Isolated Executor** | **`tempus-payment-executor`** | Holds `STRIPE_API_KEY` in an isolated process; inaccessible to agents. |
-| **Financial Receipt** | **Dual-Signed Monotonic Receipt** | Immutable audit trail binding intent, approval, and external transaction ID. |
+| **Isolated Executor** | **`tempus-payment-executor` (contrib reference)** | Holds the provider credential in an isolated process; inaccessible to agents. The reference uses a `PaymentTransport` with a mock transport, so bring your own provider. |
+| **Financial Receipt** | **Gate-Signed Receipt + Executor Outcome** | Immutable audit trail binding intent, authorization, and external transaction ID. |
 
 ---
 
@@ -56,9 +56,9 @@ Submitted by the Decisor Agent to the Gate:
 {
   "schema_version": "tempus.action-intent.v1",
   "tenant_id": "corporate-treasury",
-  "agent_id": "ed25519:3b2a...[agent-public-key]",
+  "agent_id": "<64-hex-agent-public-key>",
   "idempotency_key": "inv-2026-09-vendor-acme",
-  "action_type": "payment.disburse",
+  "action_type": "finance.disburse",
   "resource": "stripe/connected-accounts/acct_12345",
   "requested_at": 1725868800000000,
   "input": {
@@ -67,70 +67,85 @@ Submitted by the Decisor Agent to the Gate:
     "notes": "Approved Q3 infrastructure billing"
   },
   "money": {
-    "amount_minor_units": 450000,
-    "currency": "USD"
+    "amount": "4500.00",
+    "asset": "USD",
+    "beneficiary": "vendor_acme_corp"
   }
 }
 ```
 
-> **Why Minor Units?** All amounts are strictly expressed as non-negative integers representing the currency's smallest unit (e.g. cents for USD, yen for JPY). Floating-point values are rejected at the Gate schema level to eliminate precision loss.
+> **Exact amounts, real currency decimals.** Money is `{"amount": "<decimal string>", "asset": "<currency>", "beneficiary": "<id>"}`. Floating-point numbers are rejected. A policy can set `currency_exponents` (for example `{"JPY": 0, "KWD": 3}`) so the gate reads each currency in its own decimals; `max_money_amount_minor` and policy `rules` see those minor units. `amount_minor` with `currency` is accepted when it agrees with `amount`/`asset`.
 
-### 2. Financial Permit (`tempus.action-permit.v1`)
-Issued by the Gate:
+### 2. Financial Permit (`tempus.authorization-receipt.v1`)
+Issued and signed by the Gate. The amount ceiling and currency exponents live in the signed
+policy bundle the permit binds by digest; the permit itself carries the decision, policy
+digest and allowed executor identities:
 ```json
 {
-  "schema_version": "tempus.action-permit.v1",
-  "authorization": {
-    "action_id": "act_pay_01h9...",
-    "authorization_id": "auth_pay_01h9...",
-    "decision": "ALLOWED",
-    "policy_digest": "sha256:7e11...",
-    "allowed_executor": "ed25519:9f8e...[executor-public-key]",
-    "expires_at": 1725868860000000,
-    "money_ceiling": {
-      "max_minor_units": 500000,
-      "currency": "USD"
-    }
+  "schema_version": "tempus.authorization-receipt.v1",
+  "action_id": "<sha256-hex-deterministic-action-id>",
+  "tenant_id": "corporate-treasury",
+  "agent_id": "<64-hex-agent-public-key>",
+  "intent_hash": "<sha256-hex-of-canonical-intent>",
+  "decision": "ALLOWED",
+  "reason_codes": ["POLICY_ALLOWED"],
+  "policy_version": "treasury-payments-v1",
+  "policy_digest": "<sha256-hex-of-signed-policy>",
+  "evidence_digest": "<sha256-hex-of-policy-evidence>",
+  "executor_constraints": {
+    "allowed_executors": ["<64-hex-executor-public-key>"]
   },
-  "signature": "ed25519:...[gate-signature]"
+  "issued_at": 1725868800000000,
+  "expires_at": 1725868860000000,
+  "gate_id": "<64-hex-gate-public-key>",
+  "gate_signer": {
+    "public_key": "<64-hex-gate-public-key>",
+    "signer_uri": "file://keys.json",
+    "key_version": 1,
+    "algorithm": "Ed25519"
+  },
+  "verify_url": "https://tempus-protocol.github.io/tempus-ddb/verify.html#action=<action_id>",
+  "authorization_id": "<sha256-hex-of-receipt-body>",
+  "gate_signature": "<128-hex-digest-signature>"
 }
 ```
 
-### 3. Financial Execution Receipt (`tempus.execution-receipt.v1`)
-Dual-signed by Gate and Executor:
+### 3. Executor Outcome (`tempus.action-outcome.v1`) and Financial Execution Receipt (`tempus.execution-receipt.v1`)
+The executor reports the outcome and signs it; the Gate then signs the execution receipt:
 ```json
 {
   "schema_version": "tempus.execution-receipt.v1",
-  "action_id": "act_pay_01h9...",
-  "receipt": {
-    "status": "SUCCEEDED",
-    "external_reference": "ch_3M45ABCXYZ1234",
-    "output": {
-      "charge_id": "ch_3M45ABCXYZ1234",
-      "status": "paid",
-      "amount": 450000,
-      "currency": "usd"
-    }
-  },
-  "gate_signature": "ed25519:...[gate-signature]",
-  "executor_signature": "ed25519:...[executor-signature]"
+  "authorization_id": "<from-permit>",
+  "action_id": "<from-permit>",
+  "intent_hash": "<from-permit>",
+  "outcome_hash": "<sha256-hex-of-outcome-without-signature>",
+  "executor_id": "<64-hex-executor-public-key>",
+  "status": "SUCCEEDED",
+  "completed_at": 1725868805000000,
+  "gate_id": "<64-hex-gate-public-key>",
+  "verify_url": "https://tempus-protocol.github.io/tempus-ddb/verify.html#action=<action_id>",
+  "receipt_id": "<sha256-hex-of-receipt-body>",
+  "gate_signature": "<128-hex-digest-signature>"
 }
 ```
+The signed outcome may carry `external_reference` (for example `ch_3M45ABCXYZ1234`) and an
+`output` object with the provider's response. A provider timeout or ambiguous result is
+recorded as `UNKNOWN` and never retried automatically.
 
 ---
 
 ## 🔒 Security Checklist for Financial Operations
 
-- [x] **Strict Integer Minor-Units:** All monetary operations reject floating-point numbers (`45.00` is rejected; `4500` is required).
-- [x] **ISO-4217 Currency Lock:** Currencies cannot be mixed or coerced across transactions.
-- [x] **Strict Credential Isolation:** The `STRIPE_API_KEY` is present only in the `tempus-payment-executor` runtime, never in LLM prompts or CrewAI agent configurations.
+- [x] **Exact Decimal Amounts:** Money amounts are decimal strings with at most the currency's decimals (`"4500.00"`), or `amount_minor` in minor units; floating-point numbers are rejected.
+- [x] **Exact Currency Codes and Exponents:** `asset` and `allowed_currencies` take exact 3-letter codes; `currency_exponents` tells the Gate and verifiers how many decimals a currency has, and `max_money_amount_minor` is checked in those minor units.
+- [x] **Strict Credential Isolation:** The provider credential is present only in the isolated executor runtime, never in LLM prompts or CrewAI agent configurations. The contrib `tempus-payment-executor` reference uses a `PaymentTransport` with a mock transport, so bring your own provider transport.
 - [x] **Atomic Single-Use Invalidation:** Consuming a permit permanently flags it in SQLite; retry attempts abort immediately.
-- [x] **Idempotency Key Binding:** External payments bind `idempotency_key` directly to Stripe's `Idempotency-Key` header, preventing double charging on network timeouts.
-- [x] **Ambiguous Outcome Recovery:** If the executor restarts during a transaction, it records state `UNKNOWN` and halts further execution until human reconciliation.
+- [x] **Idempotency Binding:** `idempotency_key` deterministically derives `action_id`; reusing a key with different content is refused with `TEMPUS_IDEMPOTENCY_CONFLICT`.
+- [x] **Ambiguous Outcome Recovery:** A provider timeout or ambiguous result is recorded as `UNKNOWN` and is never retried automatically; reconcile it manually.
 
 ---
 
 ## ⚠️ Known Limitations & Threat Boundaries
-* **Executor Infrastructure Trust:** The executor holds the real Stripe key. If the host machine running the executor is compromised, an attacker could interact directly with Stripe outside of Tempus.
+* **Executor Infrastructure Trust:** The executor holds the real provider credential. If the host machine running the executor is compromised, an attacker could interact directly with the provider outside of Tempus. The contrib reference executor ships a mock transport only.
 * **Banking Ledger Authority:** Tempus receipts prove authorization and intention; they do not replace Stripe's official monthly financial statements.
 * For full threat modeling details, see [THREAT_MODEL.md](../../THREAT_MODEL.md).

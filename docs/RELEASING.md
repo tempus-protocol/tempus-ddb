@@ -1,11 +1,10 @@
 # Publicar una versión
 
 Este documento describe cómo `.github/workflows/release.yml` construye, firma y
-publica Tempus DDB, y cómo comprobar después un artefacto descargado. El
-workflow ya existía: generaba un SBOM SPDX, firmaba la procedencia con
-`actions/attest-build-provenance` y adjuntaba ese SBOM con `actions/attest-sbom`.
-Lo que sigue es el flujo actual, con CycloneDX, el disparo por tag y la
-aprobación manual.
+publica Tempus DDB, y cómo comprobar después un artefacto descargado. El flujo
+actual incluye CycloneDX, el disparo por tag, la aprobación manual en el
+environment `release` y la publicación por Trusted Publishing (OIDC) en PyPI y
+crates.io. La última versión publicada es `v0.8.0` (2026-12-21).
 
 Las atestaciones de GitHub Actions son firmas [Sigstore](https://www.sigstore.dev/).
 En un repositorio público el certificado sale de la instancia public-good
@@ -24,7 +23,11 @@ Hay dos formas de arrancar el workflow.
 
 El tag tiene que existir y el commit de ese tag tiene que contener este
 workflow. El checkout de cada job usa ese tag, no la rama desde la que se
-lanzó a mano.
+lanzó a mano. El environment `release` solo admite deployments desde refs de
+tag que coincidan con `v*`; lanzar `workflow_dispatch` desde `main` (aunque
+`tag_name` sea válido) falla en el job `Release` al no poder aprobarse el
+deployment. Para relanzar un tag, despacha el workflow desde el tag o empuja
+un tag nuevo.
 
 `Cargo.toml` y `pyproject.toml` deben llevar la misma versión, y el tag debe
 ser esa versión con el prefijo `v`. Si no coinciden, los jobs de publicación
@@ -108,7 +111,7 @@ fijado en 0.5.9 con `--locked` y `cyclonedx-bom` en 7.5.0.
 
 Hace falta la [GitHub CLI](https://cli.github.com/) autenticada (`gh auth login`)
 y los archivos tal como se descargaron. El `--repo` es el repositorio que
-ejecutó el workflow. Hoy ese repositorio es `tempus-protocol/tempus-ddb`.
+ejecutó el workflow: `tempus-protocol/tempus-ddb`.
 
 Sustituye los nombres por los de la release. La procedencia SLSA es el
 predicado por defecto:
@@ -158,12 +161,11 @@ Una verificación correcta identifica el workflow
 `.github/workflows/release.yml` y el ref `refs/tags/vX.Y.Z`. Si el archivo se
 modificó después de descargarlo, el digest no coincide y `gh` lo rechaza.
 
-## Configuración que este archivo no puede crear
+## Configuración del repositorio
 
-Hay que dejarla hecha antes del primer tag que use este workflow. Si el
-environment no tiene revisores obligatorios, GitHub no pausa el job: en cuanto
-el environment existe, o se crea vacío en la primera ejecución, la publicación
-sigue sola.
+Esta configuración debe revisarse antes de cada publicación. Si el environment
+no tiene revisores obligatorios, GitHub no pausa el job: en cuanto el environment
+existe, o se crea vacío en la primera ejecución, la publicación sigue sola.
 
 1. **Environment `release`** en el repositorio (Settings → Environments):
    - Nombre exacto: `release`.
@@ -196,6 +198,6 @@ sigue sola.
    `v*` a quien mantiene el repositorio. El workflow confía en el tag; la
    aprobación del environment es la segunda barrera, no la única.
 
-Nada de esto se aplica al fusionar el cambio. El workflow solo corre cuando
-alguien empuja un tag `v*` cuyo commit ya incluye este archivo, o cuando se
-lanza a mano.
+Esta configuración no se modifica al fusionar cambios en el repositorio. El
+workflow solo corre cuando alguien empuja un tag `v*` cuyo commit ya incluye
+este archivo, o cuando se lanza a mano con un `tag_name` existente.

@@ -34,10 +34,12 @@ tempus verify-bundle --bundle evidence.json --gate-public-key <64 hex>
 
 ## Instalación en tres comandos
 
-La última versión publicada es `v0.8.0`; `main` puede contener cambios posteriores a ese tag.
+La versión publicada actual es `v0.8.0` (publicada el 2026-12-21); `main` recoge los
+cambios posteriores a ese tag. Ver las [notas de la versión
+v0.8.0](docs/releases/v0.8.0.md) y [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
-python -m pip install tempus-ddb        # wheels precompilados para Python 3.11+, sin Rust
+python -m pip install tempus-ddb==0.8.0  # wheels precompilados para Python 3.11+, sin Rust
 tempus init --allow-all-dev             # clave del gate y base local; allow-all es un atajo de desarrollo
 tempus status                           # claves, base, identidades, política, URL del verificador
 ```
@@ -163,8 +165,10 @@ print(json.loads(bundle)["verify_url"])      # ábrelo, carga el bundle, pega ke
 
 Para agentes y ejecutores remotos usa `request_action_signed` / `commit_outcome_signed`
 (firman en local; el gate nunca ve sus claves), o el servidor MCP (`tempus mcp start`).
-Hay ejecutores empaquetados para GitHub, webhooks HTTP, Slack y pagos: ver la
-[referencia](docs/REFERENCE.md#packaged-mediated-executors).
+La wheel incluye el ejecutor de referencia de GitHub (`tempus-github-executor`); los
+ejecutores de webhooks HTTP, Slack y pagos viven en `contrib/executors/` como la
+distribución no publicada `tempus-executors-contrib` (deprecados en 0.8.0, eliminados
+en 0.9.0). Ver la [referencia](docs/REFERENCE.md#mediated-executors).
 
 ## El protocolo
 
@@ -197,12 +201,13 @@ Los resultados de verificación son `tempus.trace-verification.v1`,
 ## Construido sobre Tempus
 
 - **Tempus Guard for GitHub** ([tempus-github-app](https://github.com/tempus-protocol/tempus-github-app)):
-  ejecutor GitHub App que solo hace push con permiso y pondrá un check "Verificado por
-  Tempus" en cada pull request, enlazando al verificador (0.7).
+  ejecutor GitHub App que solo hace push con permiso y pone un check "Verificado por
+  Tempus" en cada pull request, enlazando al verificador (incluido en 0.8.0).
 - **Tempus Guard CLI** ([tempus-guard-cli](https://github.com/tempus-protocol/tempus-guard-cli)):
-  el lado cliente de Guard; `tempus guard intent` firma la intención de push desde una rama local.
+  el lado cliente de Guard; `tempus guard intent` firma la intención de push desde una rama
+  local (incluido en 0.8.0).
 - **Tempus Advance** ([Tempus-Advance](https://github.com/tempus-protocol/Tempus-Advance)):
-  consola hospedada de solo lectura sobre los mismos contratos (0.9).
+  consola hospedada de solo lectura sobre los mismos contratos (prevista para 0.9).
 
 Comparación con gateways MCP y RBAC: [docs/COMPARISON.md](docs/COMPARISON.md).
 Hitos: [ROADMAP.md](ROADMAP.md).

@@ -34,7 +34,7 @@ Decouple the multi-agent decision team from the financial execution boundary:
 │ └───────────────────┘ │ ◄────────────────────────────── │  Ceilings, Currencies) │
 └───────────┬───────────┘    2. Single-Use Payment Permit └────────────────────────┘
             │                                                         ▲
-            │ 3. Present Permit                                       │ 5. Dual-Signed
+            │ 3. Present Permit                                       │ 5. Signed
             ▼                                                         │    Receipt
 ┌───────────────────────┐                                             │
 │ Isolated Payment      │    4. Disburse Funds via API    ┌───────────┴────────────┐
@@ -43,15 +43,15 @@ Decouple the multi-agent decision team from the financial execution boundary:
 └───────────────────────┘                                 └────────────────────────┘
 ```
 
-1. **Signed Payment Intent:** The decisor agent calculates the invoice and signs an immutable intent envelope containing recipient, minor-unit amount, ISO-4217 currency, and idempotency key. The agent holds **no** financial keys.
+1. **Signed Payment Intent:** The decisor agent calculates the invoice and signs an immutable intent envelope containing recipient, exact decimal amount, asset, beneficiary, and idempotency key. The agent holds **no** financial keys.
 2. **Deterministic Money Policy Evaluation:** The Gate verifies the agent's signature and evaluates hard financial constraints:
-   * Maximum transaction ceiling.
-   * Daily cumulative spend caps.
-   * Permitted vendors/recipients whitelist.
-   * Currency enforcement (rejecting mixed or ambiguous currencies).
+   * Maximum transaction ceiling in minor units (`max_money_amount_minor`), read with `currency_exponents`.
+   * Permitted vendors/recipients allowlist (`allowed_beneficiaries`).
+   * Currency enforcement (`allowed_currencies` takes exact 3-letter codes; payment actions require a non-zero money object).
+   * Optional typed policy `rules` over `intent`, `ttl_seconds` and `money`. Daily cumulative spend caps are not implemented natively.
 3. **Single-Use Permit Issuance:** If valid, the Gate mints an expiring, single-use permit valid for a brief execution window (e.g. 60 seconds).
-4. **Isolated Execution:** The payment executor—running in an isolated container with exclusive access to `STRIPE_API_KEY` or banking credentials—validates the permit, consumes it atomically, and contacts Stripe.
-5. **Dual-Signed Cryptographic Receipt:** Gate and Executor sign the financial receipt, linking the decision, authorization, and external transaction ID (`ch_3M...`) forever.
+4. **Isolated Execution:** The payment executor—running in an isolated container with exclusive access to the provider credential—validates the permit, consumes it atomically, and contacts the payment provider.
+5. **Signed Cryptographic Receipt:** The Executor signs the outcome and the Gate signs the execution receipt, linking the decision, authorization, and external transaction ID (`ch_3M...`) forever.
 
 ---
 
@@ -69,8 +69,8 @@ Decouple the multi-agent decision team from the financial execution boundary:
 | **Trust Model** | If the agent's role allows "pay", the call executes. | **Zero-Trust:** Even an authorized agent cannot pay without an unconsumed signed permit. |
 | **Credential Boundary** | Stripe API key is in memory accessible to the agent process. | **Strictly Isolated:** Agent memory never contains financial API secrets. |
 | **Replay & Double-Spend** | Network timeouts or retries can cause double charging. | **Cryptographic Single-Consumption:** Once spent, a second outcome for the same permit is rejected (single-instance executor; multi-instance is not yet proven). |
-| **Financial Contract** | Unstructured JSON payloads with loose number types. | **Universal `money` Envelope:** Enforces integer minor-units (cents), currency codes, and ceiling checks. |
-| **Audit Evidence** | Application database rows or server logs. | **Dual-Signed Receipt:** Verifiable offline with the gate's pinned public key (`verify-receipt` / `verify-bundle`) without Stripe access; it detects altered or forged receipts, not omitted ones. |
+| **Financial Contract** | Unstructured JSON payloads with loose number types. | **Universal `money` Envelope:** Enforces exact decimal amounts, exact currency codes, currency exponents, and ceiling checks. |
+| **Audit Evidence** | Application database rows or server logs. | **Signed Receipt:** The Executor signs the outcome and the Gate signs the receipt; verifiable offline with the gate's pinned public key (`verify-receipt` / `verify-bundle`) without Stripe access; it detects altered or forged receipts, not omitted ones. |
 
 ---
 
@@ -93,6 +93,6 @@ Autonomous procurement agents powered by OpenClaw or Hermes function calling req
 ## Build vs. Use Tempus DDB Out-of-the-Box
 
 Tempus DDB provides a complete implementation:
-* **`PaymentExecutorAdapter` & `tempus-payment-executor`:** Shipped with the package, implementing `PaymentTransport` protocol for pluggable integrations (Stripe, Wise, banking rails).
-* **Deterministic Policy Engine:** Supports `max_amount_cents`, `allowed_currencies`, and `daily_spend_limit_cents` natively.
-* **Tamper-Evident Disaster Recovery:** Checkpoint verification detects any ledger tampering or rollback attempts.
+* **`PaymentExecutorAdapter` & `tempus-payment-executor`:** The payment reference lives in `contrib/executors/` as part of the unpublished, deprecated `tempus-executors-contrib` distribution (deprecated in 0.8.0, removed in 0.9.0). It implements the `PaymentTransport` protocol for pluggable integrations (Stripe, Wise, banking rails) and ships a deterministic mock transport.
+* **Deterministic Policy Engine:** Supports `max_money_amount_minor`, `allowed_currencies`, `currency_exponents`, and `allowed_beneficiaries` natively, with optional typed `rules`. Daily cumulative spend caps are not implemented natively.
+* **Tamper-Evident Disaster Recovery:** Signed checkpoints and anchor verification detect ledger tampering or rollback attempts.

@@ -4,12 +4,14 @@
 
 | Version | Status |
 |---|---|
-| `0.8.x` | Current beta source line |
+| `0.8.x` | Current beta line (`0.8.0` is the latest published release) |
 | `0.5.x` | Critical fixes only |
 | `< 0.5` | Security fixes are not guaranteed |
 
-No stable release has been published yet. Security fixes are developed on `main` and
-will be included in the next tagged beta.
+The current published beta is `0.8.0` (released 2026-12-21). The 0.6 "Evidence" and 0.7
+"Guard" milestones were rolled into `0.8.0`; `0.6.0` and `0.7.0` were not published
+separately. Security fixes are developed on `main` and released in a tagged beta or patch
+release of the supported line.
 
 ## Reporting a Vulnerability
 
