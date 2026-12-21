@@ -17,21 +17,21 @@ sequenceDiagram
 
     Dev->>Gate: Deploy signed policy bundle (allowed repos/channels)
     Note over Agent,Gate: Agent discovers allowed capabilities via tempus_list_policies
-    Agent->>Gate: Submit signed intent (action_type, target repo, payload, idempotency_key)
+    Agent->>Gate: Submit locally signed intent via tempus_request_action_signed
     Gate->>Gate: Evaluate intent against signed policy & verify agent signature
     alt Policy Disallowed or Signature Invalid
         Gate-->>Agent: Gate-signed denial trace (BLOCKED) with closed reason codes
     else Policy Allowed
-        Gate-->>Agent: Mint single-use signed permit (ALLOWED, expiring in 60s)
+        Gate-->>Agent: Mint single-use signed permit (ALLOWED, expiring in 60s) with verify_url
     end
     Agent->>Exec: Present permit to isolated executor
     Exec->>Exec: Verify Gate signature, unconsumed status, and expiration
     Exec->>Ext: Execute side effect with isolated GITHUB_TOKEN / App Private Key
     Ext-->>Exec: API HTTP response (PR #42 created / message posted)
-    Exec->>Gate: Commit signed execution outcome (status, external_ref, state_hash)
+    Exec->>Gate: Commit executor-signed outcome via tempus_commit_outcome_signed
     Gate->>Gate: Atomically record receipt & invalidate permit
     Gate-->>Agent: Final verifiable execution receipt
-    Note over Dev,Ext: An auditor with the pinned gate public key can run `tempus verify-bundle` offline without API access
+    Note over Dev,Ext: An auditor with the pinned gate public key can verify the exported bundle in the browser or with `tempus verify-bundle` offline
 ```
 
 ---
@@ -44,8 +44,8 @@ sequenceDiagram
 | **Authorizer** | **Tempus Gate (MCP autonomous surface)** | Prevents an agent from approving its own actions. |
 | **Policy Engine** | **Deterministic Signed Policy Bundle** | Protects repositories, production branches, or alert channels from unauthorized drift. |
 | **Authorization Permit** | **Single-Use Cryptographic Permit** | Guarantees atomic consumption; prevents replay attacks or double PR creation on network retries. |
-| **Isolated Executor** | **`tempus-github-executor` / `tempus-slack-executor`** | Keeps credentials completely out of agent memory and chat context. |
-| **Receipt Store** | **Dual-Signed Monotonic Event Stream** | Immutable history proving when, why, and what was executed. |
+| **Isolated Executor** | **`tempus-github-executor` (reference) / Tempus Guard for GitHub (`tempus-github-app`) / `tempus-slack-executor` (contrib)** | Keeps credentials completely out of agent memory and chat context. |
+| **Receipt Store** | **Signed Monotonic Event Stream** | Immutable history proving when, why, and what was executed; the Gate signs receipts and checkpoints. |
 
 ---
 
@@ -57,7 +57,7 @@ Submitted by the agent to the Gate:
 {
   "schema_version": "tempus.action-intent.v1",
   "tenant_id": "platform-engineering",
-  "agent_id": "ed25519:5e4d2...[agent-public-key]",
+  "agent_id": "<64-hex-agent-public-key>",
   "idempotency_key": "pr-fix-auth-bug-001",
   "action_type": "github.create_pull_request",
   "resource": "acme/infrastructure",
@@ -71,51 +71,75 @@ Submitted by the agent to the Gate:
 }
 ```
 
-### 2. Authorization Permit (`tempus.action-permit.v1`)
-Issued by the Gate to the requesting agent:
+### 2. Authorization Permit (`tempus.authorization-receipt.v1`)
+Issued and signed by the Gate. It binds the intent hash, decision, policy digest and
+allowed executor identities; the `verify_url` points at the public verifier:
 ```json
 {
-  "schema_version": "tempus.action-permit.v1",
-  "authorization": {
-    "action_id": "act_01h9...[deterministic-id]",
-    "authorization_id": "auth_01h9...[uuid]",
-    "decision": "ALLOWED",
-    "policy_digest": "sha256:8f2a...",
-    "allowed_executor": "ed25519:7c1b...[executor-public-key]",
-    "expires_at": 1725868860000000
+  "schema_version": "tempus.authorization-receipt.v1",
+  "action_id": "<sha256-hex-deterministic-action-id>",
+  "tenant_id": "platform-engineering",
+  "agent_id": "<64-hex-agent-public-key>",
+  "intent_hash": "<sha256-hex-of-canonical-intent>",
+  "decision": "ALLOWED",
+  "reason_codes": ["POLICY_ALLOWED"],
+  "policy_version": "devops-github-v1",
+  "policy_digest": "<sha256-hex-of-signed-policy>",
+  "evidence_digest": "<sha256-hex-of-policy-evidence>",
+  "executor_constraints": {
+    "allowed_executors": ["<64-hex-executor-public-key>"]
   },
-  "signature": "ed25519:...[gate-signature]"
+  "issued_at": 1725868800000000,
+  "expires_at": 1725868860000000,
+  "gate_id": "<64-hex-gate-public-key>",
+  "gate_signer": {
+    "public_key": "<64-hex-gate-public-key>",
+    "signer_uri": "file://keys.json",
+    "key_version": 1,
+    "algorithm": "Ed25519"
+  },
+  "verify_url": "https://tempus-protocol.github.io/tempus-ddb/verify.html#action=<action_id>",
+  "authorization_id": "<sha256-hex-of-receipt-body>",
+  "gate_signature": "<128-hex-digest-signature>"
 }
 ```
+The agent receives this permit inside a `tempus.authorization-result.v1` wrapper together
+with the signed intent and the policy bundle. A `BLOCKED` result is a signed denial and no
+executor acts on it.
 
-### 3. Execution Receipt (`tempus.execution-receipt.v1`)
-Dual-signed by Gate and Executor upon completion:
+### 3. Executor Outcome (`tempus.action-outcome.v1`) and Execution Receipt (`tempus.execution-receipt.v1`)
+The executor reports `status` (`SUCCEEDED` or `FAILED`), optional `external_reference` and
+`output`, and signs the outcome. The Gate then signs the execution receipt:
 ```json
 {
   "schema_version": "tempus.execution-receipt.v1",
-  "action_id": "act_01h9...",
-  "receipt": {
-    "status": "SUCCEEDED",
-    "external_reference": "https://github.com/acme/infrastructure/pull/42",
-    "output": {
-      "number": 42,
-      "html_url": "https://github.com/acme/infrastructure/pull/42"
-    }
-  },
-  "gate_signature": "ed25519:...[gate-signature]",
-  "executor_signature": "ed25519:...[executor-signature]"
+  "authorization_id": "<from-permit>",
+  "action_id": "<from-permit>",
+  "intent_hash": "<from-permit>",
+  "outcome_hash": "<sha256-hex-of-outcome-without-signature>",
+  "executor_id": "<64-hex-executor-public-key>",
+  "status": "SUCCEEDED",
+  "completed_at": 1725868805000000,
+  "gate_id": "<64-hex-gate-public-key>",
+  "verify_url": "https://tempus-protocol.github.io/tempus-ddb/verify.html#action=<action_id>",
+  "receipt_id": "<sha256-hex-of-receipt-body>",
+  "gate_signature": "<128-hex-digest-signature>"
 }
 ```
+An ambiguous external outcome (timeout, reset, TLS error, HTTP 5xx) is recorded as an
+`UNKNOWN` executor observation, not `FAILED`, and is never retried automatically. The
+permit, outcome, receipt and optional checkpoint travel together in a
+`tempus.evidence-bundle.v1` for offline verification.
 
 ---
 
 ## 🔒 Security Checklist for Production
 
 - [x] **Zero Credential Ambient Access:** `GITHUB_TOKEN` and `SLACK_BOT_TOKEN` are present **only** in the executor environment, never in MCP client processes (Cursor, Claude, OpenClaw).
-- [x] **Redirect Protection:** the HTTP, GitHub and Slack executor transports share one opener (`tempus_ddb/_http.py`) that refuses every 3xx: the redirect is not followed, `Authorization` is not forwarded, and the executor reports a failed outcome naming only the status code and the redirect target host. Not covered: DNS-based SSRF (the HTTP executor rejects `localhost` and literal private/loopback IPs and applies an optional domain allowlist by name, but does not resolve names or pin addresses) and custom transports supplied by an integrator.
-- [ ] **Strict Installation Scoping (not implemented):** GitHub App installation tokens are not minted by the packaged executor; it uses the token you provide. Scope that token to the target repository and to `issues: write` / `pull_requests: write` yourself. A GitHub App deployment path is on the ROADMAP.
+- [x] **Redirect Protection and HTTP Egress Controls:** the HTTP, GitHub and Slack executor transports share one opener (`tempus_ddb/_http.py`) that refuses every 3xx: the redirect is not followed, `Authorization` is not forwarded, and the executor reports a failed outcome naming only the status code and the redirect target host. The contrib HTTP executor also requires a domain allowlist when an `Authorization` header is configured, refuses `localhost` and private/loopback/link-local/metadata addresses after resolving the name, and pins the validated IP; keep network egress rules as the real boundary. Custom transports are the integrator's responsibility.
+- [x] **Scoped GitHub Execution:** use [Tempus Guard for GitHub](https://github.com/tempus-protocol/tempus-github-app) (`tempus-github-app`) for short-lived GitHub App installation tokens and the "Verified by Tempus" check. The in-tree `tempus-github-executor` is the `ActionAdapter` reference and uses the `GITHUB_TOKEN` you provide; scope it to the target repository and to `issues: write` / `pull_requests: write` yourself.
 - [x] **Replay Prevention:** A consumed permit cannot be reused: re-executing it is rejected (single-instance executor).
-- [x] **Offline Verifiability:** An auditor who obtains the gate public key out of band can verify an exported receipt or evidence bundle with `tempus verify-receipt` / `tempus verify-bundle --gate-public-key <hex>` and no database. `verify-trace` without a pinned key trusts the database's own root and is marked NOT independent. Limits: omitted outcomes, global single use and gate-key compromise are not covered.
+- [x] **Offline Verifiability:** An auditor who obtains the gate public key out of band can verify an exported receipt or evidence bundle with `tempus verify-receipt` / `tempus verify-bundle --gate-public-key <hex>`, in the [browser verifier](https://tempus-protocol.github.io/tempus-ddb/verify.html), and with no database. `verify-trace` without a pinned key trusts the database's own root and is marked NOT independent. Limits: omitted outcomes, global single use and gate-key compromise are not covered.
 - [ ] **Operator Consideration:** Determine whether production repositories (e.g. `main` branch merges) require a secondary human approval step before permit issuance.
 
 ---

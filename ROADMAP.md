@@ -11,10 +11,10 @@ check that links to it, a PR check before anchoring, both before a hosted consol
 independent security review before general availability. Platform work (distributed gate,
 quotas, telemetry) comes last, when a paying deployment needs it.
 
-## Shipped: 0.4 through 0.8
+## Shipped: 0.4 through 0.8.0
 
 The 0.6 "Evidence", 0.7 "Guard" and 0.8 "Anchor" milestones shipped together in
-0.8.0 on 2026-12-20; 0.6.0 and 0.7.0 were not published separately.
+0.8.0 on 2026-12-21; 0.6.0 and 0.7.0 were not published separately.
 
 - Versioned intent, authorization, outcome, receipt, trace and verification contracts.
 - Separate gate, requesting-agent and executor Ed25519 identities; tenant-scoped
@@ -23,8 +23,9 @@ The 0.6 "Evidence", 0.7 "Guard" and 0.8 "Anchor" milestones shipped together in
 - Single-use expiring permits; an executor that cannot tell whether an effect happened
   records `UNKNOWN` instead of retrying.
 - Local and Vault Transit signing through one provider boundary.
-- Mediated executors for GitHub, HTTP, Slack and payments, with an adapter conformance
-  suite.
+- Mediated executors: the GitHub reference executor ships in the wheel; HTTP, Slack and
+  payment executors live in `contrib/executors/` (deprecated in 0.8.0, removed in 0.9.0),
+  with an adapter conformance suite in the core.
 - Append-only hash-linked event stream, gate-signed monotonic checkpoints, offline
   rollback detection, backup and disaster-recovery procedures.
 - Default-deny on `tempus init`, strict JSON (duplicate keys and inexact numbers refused),
@@ -42,7 +43,7 @@ browser, without installing anything and without trusting the gate that issued i
 - `verify_url` in every signed permit and execution receipt (`#action=<action_id>`) and
   in every evidence bundle (`#bundle=<sha256 of the canonical bundle>`); the verifier
   checks that link and file belong together.
-- [SPEC.md](SPEC.md): the fifteen contracts, canonicalization, hashing and signatures,
+- [SPEC.md](SPEC.md): the sixteen contracts, canonicalization, hashing and signatures,
   with real conformance fixtures in `conformance/evidence/` that the native verifier, the
   browser verifier and third-party implementations are tested against.
 - The pre-protocol decision ledger (`record`, `verify`, `export`, `list`, `count`,
@@ -68,7 +69,7 @@ Tempus Guard for GitHub: the first installable product on the protocol.
 Exit criteria: an agent can open a PR only through a permit, and a reviewer can verify
 the PR's evidence from the check without any Tempus install.
 
-## 0.8 - Anchor (this release)
+## 0.8 - Anchor (shipped in 0.8.0)
 
 - `tempus anchor`: a signed checkpoint proved to Rekor and an RFC 3161 timestamp authority, verified
   offline against roots the reader pins, in the CLI and the browser verifier. An EVM backend is out:

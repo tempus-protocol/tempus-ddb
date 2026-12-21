@@ -30,7 +30,7 @@ Introduce a cryptographic toll gate between the agent runtime and destructive/st
 │  Cursor)     │      Single-Use Permit        └──────────────┘
 └──────┬───────┘                                       ▲
        │                                               │
-       │ Consume Permit                                │ Dual-Signed
+       │ Consume Permit                                │ Signed
        ▼                                               │ Receipt
 ┌──────────────┐      External Side Effect     ┌───────┴──────┐
 │ MCP Executor │ ────────────────────────────► │ GitHub/Slack │
@@ -40,9 +40,9 @@ Introduce a cryptographic toll gate between the agent runtime and destructive/st
 ```
 
 1. **Intent Signing:** The agent signs its exact intended action (`github.create_pull_request`, target repo `acme/infrastructure`, branch, title, diff hash) using its local Ed25519 workload key.
-2. **Policy Evaluation & Single-Use Permit:** The Gate validates the intent against a deterministic, signed policy bundle (permitted repos, allowed branches, rate ceilings, approved executors). If valid, it mints an expiring, single-use signed permit.
-3. **Isolated MCP Execution:** An isolated executor process—which exclusively holds `GITHUB_TOKEN` (a personal access token; GitHub App credentials are not supported yet, see ROADMAP)—validates and atomically consumes the permit. It executes the real write against GitHub.
-4. **Tamper-Evident Receipts:** Gate and Executor dual-sign an immutable cryptographic receipt, stored in an append-only event stream verified offline.
+2. **Policy Evaluation & Single-Use Permit:** The Gate validates the intent against a deterministic, signed policy bundle (permitted repos, allowed branches, TTL and input limits, approved executors). If valid, it mints an expiring, single-use signed permit.
+3. **Isolated MCP Execution:** An isolated executor process validates and atomically consumes the permit, then executes the real write. Use [Tempus Guard for GitHub](https://github.com/tempus-protocol/tempus-github-app) (`tempus-github-app`) for a GitHub App executor with short-lived installation tokens and the "Verified by Tempus" check; the in-tree `tempus-github-executor` reference uses a scoped `GITHUB_TOKEN` you provide.
+4. **Tamper-Evident Receipts:** The Executor signs the outcome and the Gate signs an immutable execution receipt, stored in an append-only event stream verified offline.
 
 ---
 
@@ -60,7 +60,7 @@ Introduce a cryptographic toll gate between the agent runtime and destructive/st
 | **Trust Domain** | The same process inspects input, checks rules, and executes. | **Decoupled:** The Gate authorizes; a distinct isolated process executes. |
 | **Credential Storage** | `GITHUB_TOKEN` lives in memory accessible to the tool host. | **Strictly Isolated:** Tokens live only in the executor process; never visible to the agent or chat prompt. |
 | **Replay & Loop Resistance** | Repeated tool calls within quota limits succeed repeatedly. | **Cryptographic Single-Consumption:** Once consumed, a second outcome for the same permit is rejected (single-instance executor). |
-| **Tamper Evidence** | Server log lines (easily forged, truncated, or lost). | **Dual-Signed Receipt:** Verifiable offline with the gate's pinned public key (`verify-receipt` / `verify-bundle`), without trusting server logs; it detects altered or forged receipts, not omitted ones. |
+| **Tamper Evidence** | Server log lines (easily forged, truncated, or lost). | **Signed Receipt:** The Executor signs the outcome and the Gate signs the receipt; verifiable offline with the gate's pinned public key (`verify-receipt` / `verify-bundle`), without trusting server logs; it detects altered or forged receipts, not omitted ones. |
 | **Prompt Injection Defense** | System prompts ("Do not touch repo X") can be bypassed by jailbreaks. | **Mathematical Constraint:** The Gate rejects any intent outside signed policy, regardless of model conviction. |
 
 ---
@@ -68,7 +68,7 @@ Introduce a cryptographic toll gate between the agent runtime and destructive/st
 ## Supported Ecosystems & Runtime Integrations
 
 ### 1. OpenClaw
-OpenClaw agents run autonomous tool-execution loops. By configuring OpenClaw to call the Tempus autonomous MCP server (`tempus_list_agents`, `tempus_request_action`), OpenClaw can request permits without holding repository secrets.
+OpenClaw agents run autonomous tool-execution loops. By configuring OpenClaw to call the Tempus autonomous MCP server (`tempus_list_agents`, `tempus_list_policies`, `tempus_request_action_signed`, `tempus_commit_outcome_signed`), OpenClaw can request permits without holding repository secrets. The agent signs intents locally; the MCP process never receives a private-key path.
 
 ### 2. Hermes Agent (Nous Research)
 Hermes 2 and Hermes 3 function-calling models execute structured JSON schemas. Hermes generates the signed intent envelope; the isolated executor handles the downstream GitHub/Slack interaction.
@@ -83,9 +83,13 @@ Software engineering agents generating pull requests can route their output thro
 
 ## Build vs. Use Tempus DDB Out-of-the-Box
 
-Tempus DDB already ships the necessary components out-of-the-box:
-* **Packaged Reference Executors:**
-  * `tempus-github-executor`: GitHub writes (issues, pull requests) with a Personal Access Token (or GitHub Enterprise API URL) held only in the executor environment. The HTTP, GitHub and Slack transports refuse HTTP redirects (a 3xx is not followed and `Authorization` is not forwarded; the error names only the status code and target host). This does not cover DNS/IP-based SSRF filtering, and custom transports are the integrator's responsibility. GitHub App installation tokens and automatic rotation are **not implemented** (see ROADMAP).
-  * `tempus-slack-executor`: Scoped Slack message and alert dispatch.
-* **Autonomous MCP Server:** Exposed via `tempus mcp start` with workspace boundary lockdown (`TEMPUS_WORKSPACE`) and ambient tool suppression.
-* **Quickstart Verification:** Run `tempus quickstart` to test end-to-end local permit issuance in seconds.
+Tempus DDB already ships the core protocol and a reference executor; the other adapters
+live in `contrib/executors/` (unpublished, deprecated in 0.8.0, removed in 0.9.0):
+* **Packaged Reference Executor:**
+  * `tempus-github-executor`: GitHub writes (issues, pull requests) with a scoped token held only in the executor environment. The HTTP, GitHub and Slack transports refuse HTTP redirects (a 3xx is not followed and `Authorization` is not forwarded; the error names only the status code and target host). Use [Tempus Guard for GitHub](https://github.com/tempus-protocol/tempus-github-app) (`tempus-github-app`) for GitHub App installation tokens, permit-bound pushes and the "Verified by Tempus" check.
+* **Repository Contrib Executors:**
+  * `tempus-http-executor`: HTTPS POST/PUT and webhooks, with an SSRF guard and an allowlist required for auth headers.
+  * `tempus-slack-executor`: scoped Slack message and alert dispatch.
+  * `tempus-payment-executor`: pluggable payment reference with a mock transport; connect your own provider.
+* **Autonomous MCP Server:** Exposed via `tempus mcp start` in autonomous mode. The default tools accept locally signed payloads; admin and destructive tools stay behind `TEMPUS_ADMIN_TOOLS=1` / `TEMPUS_DESTRUCTIVE_TOOLS=1`.
+* **Quickstart Verification:** Run the README walkthrough or `python examples/full_agent_flow.py` to test end-to-end local permit issuance in seconds.

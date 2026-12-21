@@ -8,10 +8,10 @@ Its target invariant is:
 > No valid Tempus permit, no external effect; every external effect produces a
 > cryptographically verifiable receipt.
 
-The current release implements the local authorization and receipt protocol. The
-invariant becomes operationally enforceable only when the downstream executor holds the
-real credentials and rejects every request that lacks a valid, unexpired, unused Tempus
-permit.
+The current published release (`0.8.0`) implements the local authorization and receipt
+protocol. The invariant becomes operationally enforceable only when the downstream executor
+holds the real credentials and rejects every request that lacks a valid, unexpired, unused
+Tempus permit.
 
 Humans are outside the per-action approval loop. They may provision the deployment trust
 root and inspect history, but agents, the gate, and executors perform the runtime flow.
@@ -105,7 +105,8 @@ trace reading, and registry reading. Separate environment flags are required for
 
 No MCP tool accepts a private-key path from the client. The former
 `TEMPUS_LEGACY_TOOLS` (pre-protocol ledger) and `TEMPUS_LOCAL_KEYFILE_TOOLS` (key-file
-request/commit tools) were removed in 0.6.0 and are ignored if set.
+request/commit tools) were removed in the 0.6 milestone (first published in 0.8.0) and
+are ignored if set.
 
 The gate key path is server-controlled through `TEMPUS_GATE_KEYFILE`; an MCP client
 cannot select a different gate key per authorization request. The default B2A MCP tools
@@ -136,7 +137,7 @@ that the remaining rules fail, so a hostile bundle costs whoever opens it a boun
 
 | Threat | Current control | Residual risk / required production control |
 |---|---|---|
-| Agent bypasses Tempus | GitHub credential is held by the packaged mediated executor | Deployment is bypassable if the same token is also exposed to the requesting agent. |
+| Agent bypasses Tempus | GitHub credential is held by the mediated executor (the GitHub reference executor or Tempus Guard for GitHub) | Deployment is bypassable if the same token is also exposed to the requesting agent. |
 | Agent forges identity | Ed25519 signature, signed registration, tenant scope, rotation, and revocation | A stolen active key can impersonate that agent until revocation reaches every executor. Production identities should use the Vault/workload signer path. |
 | Client self-registers | Registration requires a delegation-capable signer in the same tenant scope; admin MCP tools are disabled | Protect the separate provisioning process and delegation root. |
 | Gate forges permits | Gate receipts identify the signer URI/key version and are signed locally or through Vault Transit | The gate remains a trust root. A verifier reproduces the decision, rules included, from the signed policy, so a false decision over an honest policy is caught. A gate that signs a false policy is not. Add key transparency and replicated audit. |

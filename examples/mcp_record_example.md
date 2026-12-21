@@ -30,10 +30,10 @@ Use the CLI or a separately controlled process with `TEMPUS_ADMIN_TOOLS=1`.
   `agent_signature` to obtain a permit.
 - `tempus_commit_outcome_signed`: submits an executor-signed outcome to consume a
   permit.
-- `tempus_get_trace`, `tempus_verify_trace`, and `tempus_list_agents`: read-only
-  evidence operations.
+- `tempus_get_trace`, `tempus_verify_trace`, `tempus_list_agents`,
+  `tempus_list_policies`, and `tempus_list_identity_events`: read-only evidence operations.
 
 Provisioning tools (`tempus_init`, `tempus_gen_keys`, `tempus_register_agent`) need
 `TEMPUS_ADMIN_TOOLS=1`; the demo cleanup tool needs `TEMPUS_DESTRUCTIVE_TOOLS=1`. There
-is no tool that takes a private-key path: since 0.6.0 the MCP process only ever sees
-signed intents and signed outcomes.
+is no tool that takes a private-key path: since the 0.6 milestone (first published in
+0.8.0) the MCP process only ever sees signed intents and signed outcomes.

@@ -44,8 +44,13 @@ Inspect how Tempus binds the entire lifecycle (Intent ➔ Authorization ➔ Exec
 
 ---
 
-The `0.8.0` implementation establishes the local permit protocol, signed policy
-bundles, rotation and revocation, unified mediated `ExecutorRuntime` (GitHub, HTTP/Webhooks, Slack, and Pluggable Payments), Vault Transit signing, single-instance replay protection, and cryptographically signed monotonic checkpoints for verifiable disaster recovery. Read
+The published `0.8.0` release (2026-12-21) implements the local permit protocol, signed
+policy bundles with optional typed `rules` and per-currency `currency_exponents`, rotation
+and revocation, a unified mediated `ExecutorRuntime` (the GitHub reference executor ships
+in the wheel; HTTP/Webhooks, Slack and pluggable payments live in `contrib/executors/` as
+the unpublished, deprecated `tempus-executors-contrib` package), Vault Transit signing,
+single-instance replay protection, offline anchor proofs, and cryptographically signed
+monotonic checkpoints for verifiable disaster recovery. Read
 [THREAT_MODEL.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/THREAT_MODEL.md) before relying on the current security boundary.
 
 ## What is implemented
@@ -53,12 +58,15 @@ bundles, rotation and revocation, unified mediated `ExecutorRuntime` (GitHub, HT
 - **[Enterprise Architecture & Product Blueprints](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/blueprints/README.md)**: Production implementation guides for
   [DevOps over MCP (OpenClaw, Hermes Agent, Cursor, Claude, Windsurf)](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/blueprints/devops-mcp/product-blueprint.md)
   and [Financial Toll Gates for Multi-Agent Crews (CrewAI, LangGraph, AutoGen)](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/blueprints/payments-crewai/product-blueprint.md).
-- Stable machine contracts with explicit `schema_version` values (`.v1`).
+- Sixteen `.v1` wire documents and three verification results with explicit
+  `schema_version` values (see [Stable contracts](#stable-contracts) and [SPEC.md](../SPEC.md)).
 - Separate Ed25519 identities for the Tempus gate, requesting agent, and executor.
 - Immutable, gate-signed agent registration receipts. Registrations cannot be silently
   overwritten.
 - Signed, versioned deterministic policy bundles. Each permit binds its policy digest,
   reproducible evidence digest, closed reason codes, and executor constraints.
+- Optional typed `rules` in policy bundles, re-executed by every verifier, and optional
+  per-currency `currency_exponents` for amounts read in each currency's own decimals.
 - Tenant-scoped delegation, signed key rotation and revocation, historical key-at-time
   verification, and emergency invalidation of unconsumed permits.
 - A provider-neutral signer boundary shared by the gate and executor. Local Ed25519 and
@@ -72,7 +80,10 @@ bundles, rotation and revocation, unified mediated `ExecutorRuntime` (GitHub, HT
 - A unified mediated `ExecutorRuntime` with conformance testing for third-party adapters.
 - Signed executor observations for `STARTED`, `SUCCEEDED`, `FAILED`, and `UNKNOWN`, with
   restart recovery that never retries an ambiguous external effect.
-- Pre-packaged reference executors for GitHub (`github.create_issue`, `github.create_pull_request`), HTTP/Webhooks, Slack, and Pluggable Payments.
+- A packaged GitHub reference executor (`tempus-github-executor`: `github.create_issue`,
+  `github.create_pull_request`). HTTP/Webhooks, Slack and pluggable-payment executors live
+  in `contrib/executors/` as the unpublished `tempus-executors-contrib` package (deprecated
+  in 0.8.0, removed from the repository in 0.9.0).
 - Money is optional metadata in the same universal action envelope; financial and
   non-financial actions use the same protocol.
 - Append-only hash-linked event streams (`tempus.event-stream-event.v1`) and signed monotonic checkpoints (`tempus.checkpoint.v1`) for tamper and rollback detection.
@@ -81,6 +92,8 @@ bundles, rotation and revocation, unified mediated `ExecutorRuntime` (GitHub, HT
   and never accepts a private-key path from a client.
 - A public browser verifier (the wasm32 build of the core) and a `verify_url` in every
   signed receipt and exported bundle.
+- Offline anchor proofs (`tempus.anchor.v1`) from Rekor and an RFC 3161 timestamp
+  authority, checked against roots the reader pins.
 
 ## B2A flow
 
@@ -104,23 +117,26 @@ human or machine calls verify_trace
 ```
 
 Tempus becomes an unavoidable toll when the executor exclusively holds the downstream
-credential. The packaged GitHub adapter implements that boundary for its supported
-actions in a single-instance deployment. Operators must ensure the requesting agent
-cannot read the executor's environment or key material.
+credential. The GitHub adapter shipped in the wheel implements that boundary for its
+supported actions in a single-instance deployment. Operators must ensure the requesting
+agent cannot read the executor's environment or key material.
 
 ## Install
 
-Python 3.11 or newer is required. The latest published release is `v0.8.0`; `main`
-may contain changes after that tag.
+Python 3.11 or newer is required. The current published release is `v0.8.0`
+(2026-12-21); `main` tracks changes after that tag.
 
 ### 1. From PyPI (Standard & Verified)
-Tempus DDB is published to PyPI using **Trusted Publishing (OIDC)** and **Sigstore provenance attestations** on every artifact:
+Tempus DDB is published to PyPI using **Trusted Publishing (OIDC)** and **Sigstore provenance attestations** on every artifact. Install the published release:
 ```bash
-python -m pip install tempus-ddb
+python -m pip install tempus-ddb==0.8.0
 ```
 
 ### 2. From GitHub Release Wheels & SBOM
-Download the pre-built native wheel matching your platform or the SBOM files from [GitHub Releases](https://github.com/tempus-protocol/tempus-ddb/releases). Releases cut by the tag workflow attach an SPDX SBOM and CycloneDX SBOMs for Rust and Python. Verify them with the commands in [docs/RELEASING.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/RELEASING.md).
+Download the pre-built native wheel matching your platform or the SBOM files from the
+[v0.8.0 GitHub Release](https://github.com/tempus-protocol/tempus-ddb/releases/tag/v0.8.0).
+Releases cut by the tag workflow attach an SPDX SBOM and CycloneDX SBOMs for Rust and Python.
+Verify them with the commands in [docs/RELEASING.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/RELEASING.md).
 ```bash
 pip install ./tempus_ddb-0.8.0-<platform>.whl
 ```
@@ -315,14 +331,14 @@ EOF
 
 # 2. request-action: the gate evaluates the policy and prints the permit
 #    (`tempus.authorization-result.v1`, ALLOWED or a signed BLOCKED denial).
-#    This file is the `permit.json` the packaged executors consume.
+#    This file is the `permit.json` the executors consume.
 tempus request-action --intent intent.json --agent-keyfile agent.keys.json \
   --ttl-seconds 60 > permit.json
 AUTH_ID=$(python -c "import json; print(json.load(open('permit.json'))['authorization']['authorization_id'])")
 ACTION_ID=$(python -c "import json; print(json.load(open('permit.json'))['authorization']['action_id'])")
 python -c "import json; print(json.load(open('permit.json'))['authorization']['decision'])"   # ALLOWED
 
-# 3. The executor performs the effect (see "Packaged Mediated Executors"), then the
+# 3. The executor performs the effect (see "Mediated Executors"), then the
 #    outcome it reports is committed to the gate, signed with the executor key.
 #    Here the outcome is written by hand to keep the walkthrough offline.
 cat > outcome.json <<EOF
@@ -506,15 +522,16 @@ python examples/full_agent_flow.py
 
 ## Mediated Executors
 
-The requesting AI agent *never* holds downstream API keys or secrets. Since 0.7 the wheel
-ships one executor, `tempus-github-executor`, as the conformance reference for the
-`ActionAdapter` protocol; the product executor for GitHub is
+The requesting AI agent *never* holds downstream API keys or secrets. In the published
+0.8.0 release the wheel ships one executor, `tempus-github-executor`, as the conformance
+reference for the `ActionAdapter` protocol; the product executor for GitHub is
 [Tempus Guard for GitHub](https://github.com/tempus-protocol/tempus-github-app)
 (`tempus-github-app`), which adds permit-bound pushes and the "Verified by Tempus" check.
 The HTTP, Slack and payment executors live in this repository under
 [`contrib/executors/`](../contrib/executors/README.md) as the unpublished distribution
 `tempus-executors-contrib` (`pip install -e contrib/executors`); their commands and options
-are unchanged and documented below.
+are unchanged and documented below. They are deprecated since 0.8.0 and removed from the
+repository in 0.9.0.
 
 **Where `permit.json` comes from.** It is the output of `tempus request-action` (see
 *End-to-end from the CLI*): `tempus request-action --intent intent.json --agent-keyfile
@@ -683,21 +700,29 @@ python examples/benchmark.py --records 1000 --json
 
 ## Stable contracts
 
+Sixteen `.v1` wire documents and three verification results, specified in
+[SPEC.md](../SPEC.md):
+
 | Contract | Schema |
 |---|---|
 | Agent intent | `tempus.action-intent.v1` |
-| Authorization response | `tempus.authorization-result.v1` |
 | Signed permit | `tempus.authorization-receipt.v1` |
+| Authorization response | `tempus.authorization-result.v1` |
 | Signed deterministic policy | `tempus.policy-bundle.v1` |
 | Policy evidence | `tempus.policy-evidence.v1` |
+| Agent registration | `tempus.agent-registration.v1` |
 | Identity lifecycle event | `tempus.identity-lifecycle-event.v1` |
 | Executor outcome | `tempus.action-outcome.v1` |
-| Execution response | `tempus.execution-result.v1` |
 | Signed execution receipt | `tempus.execution-receipt.v1` |
+| Execution response | `tempus.execution-result.v1` |
 | Executor state observation | `tempus.executor-observation.v1` |
 | Complete trace | `tempus.action-trace.v1` |
-| Verification result | `tempus.trace-verification.v1` |
+| Event-stream event | `tempus.event-stream-event.v1` |
+| Signed checkpoint | `tempus.checkpoint.v1` |
+| Evidence bundle | `tempus.evidence-bundle.v1` |
 | Anchor | `tempus.anchor.v1` |
+| Trace verification result | `tempus.trace-verification.v1` |
+| Checkpoint verification result | `tempus.checkpoint-verification.v1` |
 | Anchor verification result | `tempus.anchor-verification.v1` |
 
 Authorization decisions are `ALLOWED` or `BLOCKED`. Execution outcomes are `SUCCEEDED`
@@ -887,7 +912,7 @@ roots_json)` and `verify_bundle(..., anchor_json=..., anchor_roots_json=...)`.
   integer, can be spelled several ways for one stored value (`0.1` / `1e-1`, `...567890` /
   `...567891`), so the gate refuses it when it arrives (`NON_EXACT_NUMBER`) and the
   verifiers report a document containing one as `INVALID`. Send decimals and large values as
-  strings (`"amount": "25.00"`). The packaged executors convert such numbers in a
+  strings (`"amount": "25.00"`). The executor runtime converts such numbers in a
   downstream answer to strings before signing the outcome.
 - `output_degraded` in the result tells you when the executor runtime could not represent
   the adapter's result in full (too large, too deep, cyclic, conversion error) and recorded
@@ -963,7 +988,7 @@ Upgrading from 0.5.3, these also break:
 | What you send | Result | Fix |
 | --- | --- | --- |
 | A currency pattern or wildcard in `allowed_currencies` | `TEMPUS_POLICY_INVALID`: entries must be exact currency codes. A stored dev allow-all policy with a non-exact list fails the same way and the gate does not rewrite it | Exact codes (`USD`), or omit the list. Replace a stored dev allow-all policy by running `tempus install-policy --allow-all-dev` (or `TempusDDB.install_allow_all_dev_policy()`). Any other such policy is rejected until you install a valid one. |
-| `allowed_currencies` naming JPY, KWD or another currency without two decimals, on a new install (0.8) | `TEMPUS_POLICY_INVALID`: the policy has to say how many decimals it has. Stored policies keep working | `"currency_exponents": {"JPY": 0}`, or `{"JPY": 2}` to keep reading it in hundredths |
+| `allowed_currencies` naming JPY, KWD or another currency without two decimals, on a new install (0.8.0) | `TEMPUS_POLICY_INVALID`: the policy has to say how many decimals it has. Stored policies keep working | `"currency_exponents": {"JPY": 0}`, or `{"JPY": 2}` to keep reading it in hundredths |
 | A lowercase currency code | Refused: `money.currency` / `money.asset` must be an exact 3-letter code, and the same rule applies to `allowed_currencies` | An uppercase exact code (`USD`) |
 | A payment action (`finance.disburse`, `finance.transfer`, `payment.charge`) with no `money`, null money, or amount 0 | `TEMPUS_INVALID_CONTRACT` (a money object, or a non-zero amount). Nothing is signed | A `money` object whose amount is greater than zero |
 | JSON with a repeated object key | `DUPLICATE_JSON_KEY` from the gate (`parse_canonical`), the Rust executor and the Python runtime | Emit each object key once |
@@ -988,10 +1013,11 @@ before using Tempus for high-impact production actions.
 
 ## Roadmap
 
-0.6 "Evidence" puts the verifier in front: a public browser verifier, `verify_url` in
-every receipt and bundle, and the protocol specification with conformance fixtures.
-0.7 Guard adds Tempus Guard for GitHub, and 0.8 Anchor adds anchors, policy rules and
-per-currency decimals. Next: 0.9 Console, 1.0 GA. See
+The 0.8.0 release shipped the 0.6 "Evidence", 0.7 "Guard" and 0.8 "Anchor" milestones
+together: a public browser verifier, `verify_url` in every receipt and bundle, the
+protocol specification with conformance fixtures, Tempus Guard for GitHub, anchors, policy
+rules and per-currency decimals. 0.6.0 and 0.7.0 were not published separately. Next:
+0.9 Console, 1.0 GA. See
 [ROADMAP.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/ROADMAP.md).
 
 ## Development
