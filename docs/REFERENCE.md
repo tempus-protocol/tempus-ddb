@@ -44,7 +44,7 @@ Inspect how Tempus binds the entire lifecycle (Intent ➔ Authorization ➔ Exec
 
 ---
 
-The `0.6.0` implementation establishes the local permit protocol, signed policy
+The `0.8.0` implementation establishes the local permit protocol, signed policy
 bundles, rotation and revocation, unified mediated `ExecutorRuntime` (GitHub, HTTP/Webhooks, Slack, and Pluggable Payments), Vault Transit signing, single-instance replay protection, and cryptographically signed monotonic checkpoints for verifiable disaster recovery. Read
 [THREAT_MODEL.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/THREAT_MODEL.md) before relying on the current security boundary.
 
@@ -110,7 +110,8 @@ cannot read the executor's environment or key material.
 
 ## Install
 
-Python 3.11 or newer is required.
+Python 3.11 or newer is required. The latest published release is `v0.8.0`; `main`
+may contain changes after that tag.
 
 ### 1. From PyPI (Standard & Verified)
 Tempus DDB is published to PyPI using **Trusted Publishing (OIDC)** and **Sigstore provenance attestations** on every artifact:
@@ -121,7 +122,7 @@ python -m pip install tempus-ddb
 ### 2. From GitHub Release Wheels & SBOM
 Download the pre-built native wheel matching your platform or the SBOM files from [GitHub Releases](https://github.com/tempus-protocol/tempus-ddb/releases). Releases cut by the tag workflow attach an SPDX SBOM and CycloneDX SBOMs for Rust and Python. Verify them with the commands in [docs/RELEASING.md](https://github.com/tempus-protocol/tempus-ddb/blob/main/docs/RELEASING.md).
 ```bash
-pip install ./tempus_ddb-0.6.0-<platform>.whl
+pip install ./tempus_ddb-0.8.0-<platform>.whl
 ```
 
 ### 3. From Source (Development)

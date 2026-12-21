@@ -1,8 +1,9 @@
 # Compatibility and deprecation policy
 
-Tempus DDB `0.6.x` is a design-partner beta. The project keeps wire contracts stricter
+Tempus DDB `0.8.x` is a design-partner beta. The project keeps wire contracts stricter
 than its convenience APIs because authorization receipts may outlive a deployment. The
-contracts themselves are specified in [SPEC.md](SPEC.md).
+contracts themselves are specified in [SPEC.md](SPEC.md). The 0.6 "Evidence" and 0.7
+"Guard" milestones were rolled into 0.8.0; the previous public release is 0.5.4.
 
 ## Wire schemas
 
@@ -27,9 +28,9 @@ contracts themselves are specified in [SPEC.md](SPEC.md).
   `commit-outcome`, `export-bundle`, `verify-bundle`) is the replacement.
 - The HTTP, Slack and payment executors (`tempus-http-executor`, `tempus-slack-executor`,
   `tempus-payment-executor` and the `HttpExecutorAdapter`, `SlackExecutorAdapter`,
-  `PaymentExecutorAdapter` classes) leave the `tempus-ddb` wheel in 0.7.0 and live in the
+  `PaymentExecutorAdapter` classes) leave the `tempus-ddb` wheel in 0.8.0 and live in the
   repository as `contrib/executors/` (`tempus-executors-contrib`, installed from source,
-  never published). They are deprecated from 0.7.0 and are removed from the repository in
+  never published). They are deprecated from 0.8.0 and are removed from the repository in
   0.9.0. The GitHub executor stays as the `ActionAdapter` conformance reference; the GitHub
   product executor is `tempus-github-app` (Tempus Guard for GitHub). Writing your own
   adapter against `ExecutorRuntime` and the conformance harness is the replacement.

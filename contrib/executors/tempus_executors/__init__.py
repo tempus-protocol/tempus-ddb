@@ -12,7 +12,7 @@ to PyPI and is installed from the repository with ``pip install -e contrib/execu
   universal ``money`` envelope and a pluggable ``PaymentTransport``.
 """
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 from .http import (
     HttpActionAdapter,

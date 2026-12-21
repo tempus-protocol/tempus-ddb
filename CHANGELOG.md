@@ -1,6 +1,9 @@
 # Changelog
 
-## [Unreleased] — 0.8.0 "Anchor"
+## [0.8.0] - 2026-12-20
+
+First public release since 0.5.4. It includes the 0.6 "Evidence", 0.7 "Guard" and 0.8
+"Anchor" milestones below; 0.6.0 and 0.7.0 were not published separately.
 
 An auditor can confirm from the verifier that a checkpoint existed on a date, without trusting the
 operator or Tempus. Policies gain rules, and amounts gain real decimals.
@@ -52,7 +55,9 @@ operator or Tempus. Policies gain rules, and amounts gain real decimals.
 - The browser verifier grows by about 400 KB (about 405 KB to about 813 KB, or 149 KB to about
   285 KB compressed) for the signature, DER and rules code.
 
-## [Unreleased] — 0.7.0 "Guard"
+## [0.7.0] - 2026-12-20
+
+Included in 0.8.0; not published as a separate release.
 
 Tempus Guard for GitHub, the first installable product on the protocol. The core gets
 smaller and points at it.
@@ -79,7 +84,9 @@ smaller and points at it.
   repository, not the Pages site); the conformance evidence is regenerated with it, and every
   link in the package metadata, docs and site points at the organization.
 
-## [Unreleased] — 0.6.0 "Evidence"
+## [0.6.0] - 2026-12-20
+
+Included in 0.8.0; not published as a separate release.
 
 Evidence at the front. Anyone who is handed a Tempus receipt or bundle can now verify it
 in a browser with only the gate's public key, and every document the gate signs says
@@ -87,7 +94,7 @@ where to do that.
 
 ### Added
 
-- **Public browser verifier** at <https://julio-patron.github.io/tempus-ddb/verify.html>
+- **Public browser verifier** at <https://tempus-protocol.github.io/tempus-ddb/verify.html>
   (`site/verify.html`). It is the wasm32 build of this crate, so it runs the same
   `verify_bundle` / `verify_receipt` / `verify_checkpoint` code as the CLI. It runs
   offline, pins the gate public key the reader pastes, refuses a pasted key file, and
