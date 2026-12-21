@@ -42,6 +42,8 @@ tempus verify-bundle --bundle evidence.json --gate-public-key <64 hex>
 
 ## Install in three commands
 
+The latest published release is `v0.8.0`; `main` may contain changes after that tag.
+
 ```bash
 python -m pip install tempus-ddb        # pre-built wheels for Python 3.11+, no Rust needed
 tempus init --allow-all-dev             # local gate key + database; allow-all is a dev shortcut

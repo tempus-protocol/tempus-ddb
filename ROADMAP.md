@@ -11,7 +11,10 @@ check that links to it, a PR check before anchoring, both before a hosted consol
 independent security review before general availability. Platform work (distributed gate,
 quotas, telemetry) comes last, when a paying deployment needs it.
 
-## Shipped: 0.4 and 0.5
+## Shipped: 0.4 through 0.8
+
+The 0.6 "Evidence", 0.7 "Guard" and 0.8 "Anchor" milestones shipped together in
+0.8.0 on 2026-12-20; 0.6.0 and 0.7.0 were not published separately.
 
 - Versioned intent, authorization, outcome, receipt, trace and verification contracts.
 - Separate gate, requesting-agent and executor Ed25519 identities; tenant-scoped
@@ -28,7 +31,7 @@ quotas, telemetry) comes last, when a paying deployment needs it.
   component-boundary pattern matching, independent verification with a pinned gate key.
 - Signed releases with provenance and SBOMs; Trusted Publishing to PyPI and crates.io.
 
-## 0.6 — Evidence (this release)
+## 0.6 - Evidence (shipped in 0.8.0)
 
 Evidence at the front: anyone who is handed a receipt or a bundle can verify it in a
 browser, without installing anything and without trusting the gate that issued it.
@@ -49,7 +52,7 @@ browser, without installing anything and without trusting the gate that issued i
 Exit criteria: the browser verifier and `tempus verify-bundle` return the same verdict for
 every conformance fixture; a bundle exported by a 0.5.4 gate still verifies.
 
-## 0.7 — Guard
+## 0.7 - Guard (shipped in 0.8.0)
 
 Tempus Guard for GitHub: the first installable product on the protocol.
 
@@ -65,7 +68,7 @@ Tempus Guard for GitHub: the first installable product on the protocol.
 Exit criteria: an agent can open a PR only through a permit, and a reviewer can verify
 the PR's evidence from the check without any Tempus install.
 
-## 0.8 — Anchor
+## 0.8 - Anchor (this release)
 
 - `tempus anchor`: a signed checkpoint proved to Rekor and an RFC 3161 timestamp authority, verified
   offline against roots the reader pins, in the CLI and the browser verifier. An EVM backend is out:

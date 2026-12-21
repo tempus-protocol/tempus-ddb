@@ -18,7 +18,7 @@ Hay dos formas de arrancar el workflow.
 
 | Evento | Qué hace |
 |---|---|
-| Push de un tag `v*` (por ejemplo `v0.6.0`) | Construye, prueba y, tras la aprobación, publica. |
+| Push de un tag `v*` (por ejemplo `v0.8.0`) | Construye, prueba y, tras la aprobación, publica. |
 | `workflow_dispatch` con `publish` en falso | Construye y prueba el tag indicado. No publica. |
 | `workflow_dispatch` con `publish` en verdadero | Igual que un tag: publica solo después de la aprobación. |
 
@@ -30,9 +30,9 @@ lanzó a mano.
 ser esa versión con el prefijo `v`. Si no coinciden, los jobs de publicación
 terminan antes de subir nada.
 
-Un tag que contiene `-` (por ejemplo `v0.6.0-rc.1`) se marca como pre-release
+Un tag que contiene `-` (por ejemplo `v0.8.0-rc.1`) se marca como pre-release
 y no queda como «latest». La versión de los manifiestos tiene que ser
-exactamente `0.6.0-rc.1`.
+exactamente `0.8.0-rc.1`.
 
 El workflow crea la GitHub Release. Por eso ya no escucha el evento
 `release: published`: ese evento volvería a lanzar el mismo workflow cuando la
