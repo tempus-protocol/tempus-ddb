@@ -1,7 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/tempus-protocol/tempus-ddb/main/assets/logo.png" alt="Tempus DDB" width="300" />
-
-# Tempus DDB
+  <img src="https://raw.githubusercontent.com/tempus-protocol/tempus-ddb/main/assets/logo.png" alt="Tempus DDB" width="100%" />
 
 **Evidence that an agent's action was authorized, and that it happened exactly as authorized.**
 
